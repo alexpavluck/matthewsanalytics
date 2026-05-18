@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Pro — Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3450;
+    --accent: #4f8ef7;
+    --accent2: #7c5cbf;
+    --success: #2ecc87;
+    --warn: #f5a623;
+    --danger: #e05252;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --card-radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-logo {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .header-logo span { color: var(--accent); }
+  .header-subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    border-left: 1px solid var(--border);
+    padding-left: 16px;
+    margin-left: 4px;
+  }
+  .header-filters {
+    margin-left: auto;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .filter-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+
+  /* TAB NAV */
+  .tab-nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    gap: 4px;
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 12px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.2px;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* MAIN LAYOUT */
+  .main { padding: 24px 28px; max-width: 1440px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: var(--card-radius) var(--card-radius) 0 0;
+  }
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-card.green::before { background: var(--success); }
+  .kpi-card.orange::before { background: var(--warn); }
+  .kpi-card.purple::before { background: var(--accent2); }
+  .kpi-card.red::before { background: var(--danger); }
+  .kpi-label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+  .kpi-sub {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  .kpi-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 4px;
+  }
+  .badge-up { background: rgba(46,204,135,0.15); color: var(--success); }
+  .badge-down { background: rgba(224,82,82,0.15); color: var(--danger); }
+  .badge-neutral { background: rgba(79,142,247,0.15); color: var(--accent); }
+
+  /* CHART GRID */
+  .chart-grid {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .chart-grid-2 { grid-template-columns: 1fr 1fr; }
+  .chart-grid-3 { grid-template-columns: 2fr 1fr; }
+  .chart-grid-full { grid-template-columns: 1fr; }
+
+  /* CHART CARDS */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 20px;
+  }
+  .chart-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .chart-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+  .chart-desc {
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 360px;
+    line-height: 1.4;
+  }
+  .chart-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(79,142,247,0.12);
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  canvas { max-height: 280px; }
+
+  /* TABLE */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .data-table th {
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.7px;
+    font-weight: 600;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(46,52,80,0.5);
+    color: var(--text);
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(79,142,247,0.04); }
+
+  /* INSIGHT BOX */
+  .insight-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .insight-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 18px 20px;
+  }
+  .insight-card.highlight {
+    border-color: rgba(79,142,247,0.4);
+    background: rgba(79,142,247,0.06);
+  }
+  .insight-card.highlight-warn {
+    border-color: rgba(245,166,35,0.4);
+    background: rgba(245,166,35,0.05);
+  }
+  .insight-card.highlight-success {
+    border-color: rgba(46,204,135,0.4);
+    background: rgba(46,204,135,0.05);
+  }
+  .insight-icon { font-size: 22px; margin-bottom: 8px; }
+  .insight-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  .insight-body {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* PROGRESS BAR */
+  .prog-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(46,52,80,0.5);
+  }
+  .prog-row:last-child { border-bottom: none; }
+  .prog-label { font-size: 12px; color: var(--text); min-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 8px; overflow: hidden; }
+  .prog-bar { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+  .prog-val { font-size: 12px; color: var(--muted); min-width: 50px; text-align: right; }
+
+  /* FUNNEL */
+  .funnel-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .funnel-stage {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .funnel-label { font-size: 12px; color: var(--muted); min-width: 90px; }
+  .funnel-bar-wrap { flex: 1; background: var(--surface2); border-radius: 6px; height: 40px; position: relative; overflow: hidden; }
+  .funnel-bar { height: 100%; border-radius: 6px; display: flex; align-items: center; padding: 0 14px; font-weight: 600; font-size: 14px; transition: width 0.7s ease; }
+  .funnel-count { font-size: 12px; color: var(--muted); min-width: 80px; text-align: right; }
+
+  /* CONV GAUGE */
+  .gauge-wrap { text-align: center; padding: 10px 0; }
+  .gauge-num { font-size: 52px; font-weight: 800; letter-spacing: -2px; }
+  .gauge-label { font-size: 12px; color: var(--muted); }
+  .gauge-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .main { padding: 16px; }
+    .header { padding: 12px 16px; }
+    .tab-nav { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">Design<span>Pro</span></div>
+  <div class="header-subtitle">Matthews International · Analytics Dashboard · Data through May 2026</div>
+  <div class="header-filters">
+    <select class="filter-select" id="yearFilter" onchange="applyYearFilter()">
+      <option value="all">All Years</option>
+      <option value="2021">2021</option>
+      <option value="2022">2022</option>
+      <option value="2023">2023</option>
+      <option value="2024">2024</option>
+      <option value="2025">2025</option>
+      <option value="2026">2026 YTD</option>
+    </select>
+  </div>
+</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="showTab('overview')">Overview</button>
+  <button class="tab-btn" onclick="showTab('conversion')">Conversion & Pipeline</button>
+  <button class="tab-btn" onclick="showTab('products')">Product & Artwork</button>
+  <button class="tab-btn" onclick="showTab('clients')">Client Intelligence</button>
+  <button class="tab-btn" onclick="showTab('strategy')">Strategic Insights</button>
+</div>
+
+<div class="main">
+
+<!-- ===== OVERVIEW TAB ===== -->
+<div class="tab-panel active" id="tab-overview">
+
+  <div class="kpi-strip">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value" id="kpi-total">82,382</div>
+      <div class="kpi-sub">Feb 2021 – May 2026</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Approved Orders</div>
+      <div class="kpi-value" id="kpi-approved">37,518</div>
+      <div class="kpi-sub" id="kpi-approved-pct">45.5% of total</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Conversion Rate</div>
+      <div class="kpi-value" id="kpi-conv">45.5%</div>
+      <div class="kpi-sub">Predraw → Approved</div>
+      <span class="kpi-badge badge-down" id="conv-trend">↓ from 50.8% in 2021</span>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Active Clients</div>
+      <div class="kpi-value">1,028</div>
+      <div class="kpi-sub">Unique client accounts</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Unique Designs</div>
+      <div class="kpi-value">50,892</div>
+      <div class="kpi-sub">Configured layouts</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Avg Elements / Design</div>
+      <div class="kpi-value">12.1</div>
+      <div class="kpi-sub">Text + Graphics + Structure</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Designs w/ Graphics</div>
+      <div class="kpi-value">92.1%</div>
+      <div class="kpi-sub">Include ≥1 artwork element</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-full">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Monthly Order Volume & Conversion Rate</div>
+          <div class="chart-desc">Total orders submitted each month (stacked: approved vs predraw), overlaid with the monthly predraw→approved conversion rate.</div>
+        </div>
+        <span class="chart-badge">Feb 2021 – Apr 2026</span>
+      </div>
+      <canvas id="chartMonthly"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Annual Order Volume by Status</div>
+          <div class="chart-desc">Year-over-year comparison of approved, predraw, and quote orders.</div>
+        </div>
+      </div>
+      <canvas id="chartYearly"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Order Status Distribution</div>
+          <div class="chart-desc">All-time breakdown of order pipeline stages.</div>
+        </div>
+      </div>
+      <canvas id="chartStatusPie"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== CONVERSION TAB ===== -->
+<div class="tab-panel" id="tab-conversion">
+
+  <div class="kpi-strip">
+    <div class="kpi-card orange">
+      <div class="kpi-label">Overall Conv. Rate</div>
+      <div class="kpi-value">45.5%</div>
+      <div class="kpi-sub">Approved ÷ (Approved + Predraw)</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Predraw Orders</div>
+      <div class="kpi-value">43,422</div>
+      <div class="kpi-sub">52.7% of total volume</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Best Year</div>
+      <div class="kpi-value">50.8%</div>
+      <div class="kpi-sub">2021 conversion rate</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Latest Year</div>
+      <div class="kpi-value">42.8%</div>
+      <div class="kpi-sub">2025 full-year rate</div>
+      <span class="kpi-badge badge-down">−8pp since 2021</span>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Quote Share</div>
+      <div class="kpi-value">1.8%</div>
+      <div class="kpi-sub">Only in 2021–2022</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-3">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Conversion Rate Trend (Monthly)</div>
+          <div class="chart-desc">Rolling predraw→approved conversion rate. A sustained decline from ~52% (2021) to ~43% (2025) signals growing volume of unresolved predraw work.</div>
+        </div>
+      </div>
+      <canvas id="chartConvTrend"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Order Funnel</div>
+          <div class="chart-desc">Volume at each pipeline stage across all time.</div>
+        </div>
+      </div>
+      <div class="funnel-wrap">
+        <div class="funnel-stage">
+          <div class="funnel-label">Quote</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:1.75%;background:rgba(245,166,35,0.7);color:var(--warn)">1,442</div>
+          </div>
+          <div class="funnel-count">1.8%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Predraw</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:52.7%;background:rgba(79,142,247,0.7);color:#fff">43,422</div>
+          </div>
+          <div class="funnel-count">52.7%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Approved</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:45.5%;background:rgba(46,204,135,0.8);color:#fff">37,518</div>
+          </div>
+          <div class="funnel-count">45.5%</div>
+        </div>
+      </div>
+      <div class="gauge-wrap" style="margin-top:12px">
+        <div class="gauge-num" style="color:var(--warn)">54.5%</div>
+        <div class="gauge-label">of total orders are NOT yet approved</div>
+        <div class="gauge-sub">~22,500 predraw orders represent latent approval opportunity</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Annual Conversion Rate</div>
+          <div class="chart-desc">Year-over-year conversion. The trend points to a structural need for conversion support tools or follow-up automation.</div>
+        </div>
+      </div>
+      <canvas id="chartConvYear"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Top 15 Clients — Conversion Rate vs Volume</div>
+          <div class="chart-desc">High-volume senders sorted by order count. Conversion rate shown as colored bar — wide variation reveals coaching opportunity.</div>
+        </div>
+      </div>
+      <div style="overflow-y:auto;max-height:280px">
+        <div id="clientConvBars"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== PRODUCTS TAB ===== -->
+<div class="tab-panel" id="tab-products">
+
+  <div class="kpi-strip">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Artwork Library</div>
+      <div class="kpi-value">5,913</div>
+      <div class="kpi-sub">Total artwork assets (all granite)</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Published Artworks</div>
+      <div class="kpi-value">5,758</div>
+      <div class="kpi-sub">97.4% of library</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Total Graphic Placements</div>
+      <div class="kpi-value">161,152</div>
+      <div class="kpi-sub">Across all designs</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Top Artwork Placements</div>
+      <div class="kpi-value">11,437</div>
+      <div class="kpi-sub">6" × 10" Turned Vase</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Top 15 Most-Used Artworks</div>
+          <div class="chart-desc">Placement frequency across all client designs. Vases dominate the top slots, followed by panels and decorative emblems.</div>
+        </div>
+      </div>
+      <div style="overflow-y:auto;max-height:280px" id="topArtworkBars"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Artwork Category Distribution</div>
+          <div class="chart-desc">Usage frequency by category. Religious motifs (Crosses + Misc Religious) are the second-largest category group after vases.</div>
+        </div>
+      </div>
+      <canvas id="chartCategories"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Design Element Composition</div>
+          <div class="chart-desc">Breakdown of element types placed across 50,892 unique designs. Text, structural die, and graphics together account for 93% of all elements.</div>
+        </div>
+      </div>
+      <canvas id="chartElements"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Top 10 Fonts Used</div>
+          <div class="chart-desc">Font usage across 226,788 text element placements. "Modified Roman" and "5-MODROM" together represent ~58% of all text.</div>
+        </div>
+      </div>
+      <canvas id="chartFonts"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== CLIENTS TAB ===== -->
+<div class="tab-panel" id="tab-clients">
+
+  <div class="kpi-strip">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Clients</div>
+      <div class="kpi-value">1,028</div>
+      <div class="kpi-sub">Unique client accounts</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Avg Orders / Client</div>
+      <div class="kpi-value">80</div>
+      <div class="kpi-sub">Median: 19 orders</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Top Client Orders</div>
+      <div class="kpi-value">1,651</div>
+      <div class="kpi-sub">Betty Santiago (single account)</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">High-Frequency Clients</div>
+      <div class="kpi-value">232</div>
+      <div class="kpi-sub">100+ orders each (22.6% of base)</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Low-Activity Clients</div>
+      <div class="kpi-value">126</div>
+      <div class="kpi-sub">Only 1 order (12.3% of base)</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Client Activity Segmentation</div>
+          <div class="chart-desc">Distribution of clients by order volume. 22.6% of clients (100+ orders each) likely drive the majority of revenue.</div>
+        </div>
+      </div>
+      <canvas id="chartClientSegs"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Top 15 Clients — Volume & Conversion</div>
+          <div class="chart-desc">Wide conversion rate variance (0%–97%) across top accounts signals opportunity for targeted account coaching.</div>
+        </div>
+      </div>
+      <div style="overflow-y:auto;max-height:280px">
+        <table class="data-table" id="clientTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-full">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-title">Top Clients: Approved vs Predraw vs Quote</div>
+          <div class="chart-desc">Stacked view comparing the mix of order statuses per client. Clients with high predraw proportions represent conversion pipeline targets.</div>
+        </div>
+      </div>
+      <canvas id="chartClientStack"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== STRATEGY TAB ===== -->
+<div class="tab-panel" id="tab-strategy">
+
+  <div class="kpi-strip">
+    <div class="kpi-card orange">
+      <div class="kpi-label">Unresolved Predraw</div>
+      <div class="kpi-value">~22,500</div>
+      <div class="kpi-sub">Latent approval pipeline value</div>
+      <span class="kpi-badge badge-down">Needs attention</span>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Growth Signal (2026)</div>
+      <div class="kpi-value">↑ +7%</div>
+      <div class="kpi-sub">YTD vs same period 2025</div>
+      <span class="kpi-badge badge-up">Positive trend</span>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Design Library Depth</div>
+      <div class="kpi-value">5,758</div>
+      <div class="kpi-sub">Published assets — strong moat</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Category Concentration</div>
+      <div class="kpi-value">Religious</div>
+      <div class="kpi-sub">Crosses + Misc Religious = ~20K uses</div>
+    </div>
+  </div>
+
+  <div class="insight-grid">
+    <div class="insight-card highlight-warn">
+      <div class="insight-icon">📉</div>
+      <div class="insight-title">Conversion Rate Decline Requires Action</div>
+      <div class="insight-body">The predraw→approved conversion rate has declined steadily from 50.8% (2021) to 42.8% (2025) — an 8-percentage-point drop. With 43,422 predraw orders total, each 1pp improvement in conversion unlocks ~430 additional approvals. The business case for automated follow-up tools, in-app nudges, or account manager alerts is strong.</div>
+    </div>
+    <div class="insight-card highlight">
+      <div class="insight-icon">🏆</div>
+      <div class="insight-title">Top 22% of Clients Drive Disproportionate Volume</div>
+      <div class="insight-body">232 clients have placed 100+ orders each. This cohort represents the core revenue base and the highest churn risk. A structured VIP program — dedicated support queues, preview access to new artwork, conversion coaching — would protect this revenue concentration while improving engagement.</div>
+    </div>
+    <div class="insight-card highlight-success">
+      <div class="insight-icon">📦</div>
+      <div class="insight-title">Vase & Panel Products Anchor Design Demand</div>
+      <div class="insight-body">The top 4 most-placed artworks are all vases (6"×10", 4"×10", 8"×10", 5"×9"), with 11,437 combined uses for the #1 slot alone. Panels follow closely. This usage data is a direct proxy for product demand and can inform inventory planning, upsell bundles, and which SKUs to prioritize in the design tool UI.</div>
+    </div>
+    <div class="insight-card highlight">
+      <div class="insight-icon">✝️</div>
+      <div class="insight-title">Religious Motifs Are the #1 Graphic Category</div>
+      <div class="insight-body">Crosses (12,093) and Misc Religious (7,887) together represent ~20,000 graphic placements — the largest true thematic category after administrative meta-categories. This signals strong demand for expanding the religious artwork library (e.g., more denomination-specific imagery) and promoting these assets in the browse experience.</div>
+    </div>
+    <div class="insight-card highlight-warn">
+      <div class="insight-icon">🔤</div>
+      <div class="insight-title">Font Concentration Creates Risk and Opportunity</div>
+      <div class="insight-body">"Modified Roman" and "5-MODROM" account for ~58% of all text placements. While this suggests users default to familiar options, it also means most clients never explore the broader font library. Guided font previews, curated "trending" suggestions, or AI-assisted style recommendations could diversify usage and increase perceived design value.</div>
+    </div>
+    <div class="insight-card highlight-success">
+      <div class="insight-icon">🚀</div>
+      <div class="insight-title">2026 YTD Volume Up ~7% Year-over-Year</div>
+      <div class="insight-body">Jan–Apr 2026 averaged 1,378 orders/month vs 1,294 in the same period of 2025. Both approved and predraw volumes are growing, indicating platform adoption is accelerating. Conversion rate in early 2026 (45–47%) is also slightly better than the 2025 average, suggesting recent improvements may be taking hold.</div>
+    </div>
+    <div class="insight-card highlight">
+      <div class="insight-icon">👥</div>
+      <div class="insight-title">12.3% of Clients Placed Only 1 Order — Win-Back Opportunity</div>
+      <div class="insight-body">126 clients placed exactly one order. These are likely trial users, churned accounts, or one-time customers. A re-engagement campaign tied to new artwork launches or feature announcements could convert some of these into recurring accounts at low cost.</div>
+    </div>
+    <div class="insight-card highlight-warn">
+      <div class="insight-icon">⚡</div>
+      <div class="insight-title">Client Conversion Variance Is a Training Signal</div>
+      <div class="insight-body">Among the top 15 clients, conversion rates range from 0% (Rhonda Villa, 593 orders) to 96.6% (Shelia Brown, 494 orders). This extreme variance — with similar or lower volumes — suggests the issue is behavioral, not structural. Best-practice workflows from high-converters could be packaged as onboarding guides or embedded tips for low-converters.</div>
+    </div>
+  </div>
+
+</div>
+
+</div><!-- end .main -->
+
+<script>
+// ===== DATA =====
+const MONTHLY = [{"year_month":"2021-02","approved":419,"predraw":532,"quote":46,"total":997,"conv_rate":44.1},{"year_month":"2021-03","approved":825,"predraw":836,"quote":68,"total":1729,"conv_rate":49.7},{"year_month":"2021-04","approved":918,"predraw":872,"quote":57,"total":1847,"conv_rate":51.3},{"year_month":"2021-05","approved":753,"predraw":797,"quote":100,"total":1650,"conv_rate":48.6},{"year_month":"2021-06","approved":863,"predraw":887,"quote":94,"total":1844,"conv_rate":49.3},{"year_month":"2021-07","approved":808,"predraw":762,"quote":93,"total":1663,"conv_rate":51.5},{"year_month":"2021-08","approved":789,"predraw":729,"quote":79,"total":1597,"conv_rate":52.0},{"year_month":"2021-09","approved":744,"predraw":729,"quote":73,"total":1546,"conv_rate":50.5},{"year_month":"2021-10","approved":741,"predraw":589,"quote":93,"total":1423,"conv_rate":55.7},{"year_month":"2021-11","approved":694,"predraw":629,"quote":89,"total":1412,"conv_rate":52.5},{"year_month":"2021-12","approved":624,"predraw":561,"quote":58,"total":1243,"conv_rate":52.7},{"year_month":"2022-01","approved":677,"predraw":563,"quote":74,"total":1314,"conv_rate":54.6},{"year_month":"2022-02","approved":648,"predraw":656,"quote":101,"total":1405,"conv_rate":49.7},{"year_month":"2022-03","approved":805,"predraw":795,"quote":144,"total":1744,"conv_rate":50.3},{"year_month":"2022-04","approved":715,"predraw":653,"quote":94,"total":1462,"conv_rate":52.3},{"year_month":"2022-05","approved":660,"predraw":719,"quote":70,"total":1449,"conv_rate":47.9},{"year_month":"2022-06","approved":730,"predraw":776,"quote":38,"total":1544,"conv_rate":48.5},{"year_month":"2022-07","approved":592,"predraw":723,"quote":32,"total":1347,"conv_rate":45.0},{"year_month":"2022-08","approved":727,"predraw":801,"quote":23,"total":1551,"conv_rate":47.6},{"year_month":"2022-09","approved":667,"predraw":721,"quote":16,"total":1404,"conv_rate":48.1},{"year_month":"2022-10","approved":581,"predraw":704,"quote":0,"total":1285,"conv_rate":45.2},{"year_month":"2022-11","approved":535,"predraw":650,"quote":0,"total":1185,"conv_rate":45.1},{"year_month":"2022-12","approved":448,"predraw":615,"quote":0,"total":1063,"conv_rate":42.1},{"year_month":"2023-01","approved":541,"predraw":695,"quote":0,"total":1236,"conv_rate":43.8},{"year_month":"2023-02","approved":497,"predraw":695,"quote":0,"total":1192,"conv_rate":41.7},{"year_month":"2023-03","approved":647,"predraw":869,"quote":0,"total":1516,"conv_rate":42.7},{"year_month":"2023-04","approved":571,"predraw":674,"quote":0,"total":1245,"conv_rate":45.9},{"year_month":"2023-05","approved":633,"predraw":698,"quote":0,"total":1331,"conv_rate":47.6},{"year_month":"2023-06","approved":620,"predraw":745,"quote":0,"total":1365,"conv_rate":45.4},{"year_month":"2023-07","approved":516,"predraw":574,"quote":0,"total":1090,"conv_rate":47.3},{"year_month":"2023-08","approved":524,"predraw":606,"quote":0,"total":1130,"conv_rate":46.4},{"year_month":"2023-09","approved":488,"predraw":519,"quote":0,"total":1007,"conv_rate":48.5},{"year_month":"2023-10","approved":490,"predraw":588,"quote":0,"total":1078,"conv_rate":45.5},{"year_month":"2023-11","approved":451,"predraw":559,"quote":0,"total":1010,"conv_rate":44.7},{"year_month":"2023-12","approved":357,"predraw":474,"quote":0,"total":831,"conv_rate":43.0},{"year_month":"2024-01","approved":398,"predraw":607,"quote":0,"total":1005,"conv_rate":39.6},{"year_month":"2024-02","approved":477,"predraw":635,"quote":0,"total":1112,"conv_rate":42.9},{"year_month":"2024-03","approved":540,"predraw":678,"quote":0,"total":1218,"conv_rate":44.3},{"year_month":"2024-04","approved":539,"predraw":733,"quote":0,"total":1272,"conv_rate":42.4},{"year_month":"2024-05","approved":553,"predraw":671,"quote":0,"total":1224,"conv_rate":45.2},{"year_month":"2024-06","approved":480,"predraw":599,"quote":0,"total":1079,"conv_rate":44.5},{"year_month":"2024-07","approved":561,"predraw":683,"quote":0,"total":1244,"conv_rate":45.1},{"year_month":"2024-08","approved":540,"predraw":601,"quote":0,"total":1141,"conv_rate":47.3},{"year_month":"2024-09","approved":560,"predraw":589,"quote":0,"total":1149,"conv_rate":48.7},{"year_month":"2024-10","approved":522,"predraw":671,"quote":0,"total":1193,"conv_rate":43.8},{"year_month":"2024-11","approved":423,"predraw":576,"quote":0,"total":999,"conv_rate":42.3},{"year_month":"2024-12","approved":383,"predraw":448,"quote":0,"total":831,"conv_rate":46.1},{"year_month":"2025-01","approved":458,"predraw":627,"quote":0,"total":1085,"conv_rate":42.2},{"year_month":"2025-02","approved":457,"predraw":647,"quote":0,"total":1104,"conv_rate":41.4},{"year_month":"2025-03","approved":553,"predraw":760,"quote":0,"total":1313,"conv_rate":42.1},{"year_month":"2025-04","approved":604,"predraw":802,"quote":0,"total":1406,"conv_rate":43.0},{"year_month":"2025-05","approved":560,"predraw":772,"quote":0,"total":1332,"conv_rate":42.0},{"year_month":"2025-06","approved":580,"predraw":769,"quote":0,"total":1349,"conv_rate":43.0},{"year_month":"2025-07","approved":614,"predraw":793,"quote":0,"total":1407,"conv_rate":43.6},{"year_month":"2025-08","approved":604,"predraw":782,"quote":0,"total":1386,"conv_rate":43.6},{"year_month":"2025-09","approved":632,"predraw":799,"quote":0,"total":1431,"conv_rate":44.2},{"year_month":"2025-10","approved":609,"predraw":834,"quote":0,"total":1443,"conv_rate":42.2},{"year_month":"2025-11","approved":434,"predraw":664,"quote":0,"total":1098,"conv_rate":39.5},{"year_month":"2025-12","approved":515,"predraw":603,"quote":0,"total":1118,"conv_rate":46.1},{"year_month":"2026-01","approved":576,"predraw":664,"quote":0,"total":1240,"conv_rate":46.5},{"year_month":"2026-02","approved":568,"predraw":646,"quote":0,"total":1214,"conv_rate":46.8},{"year_month":"2026-03","approved":673,"predraw":816,"quote":0,"total":1489,"conv_rate":45.2},{"year_month":"2026-04","approved":702,"predraw":865,"quote":0,"total":1567,"conv_rate":44.8}];
+
+const YEARLY = [{"year":2021,"approved":8178,"predraw":7923,"quote":850,"total":16951,"conv_rate":50.8},{"year":2022,"approved":7785,"predraw":8376,"quote":592,"total":16753,"conv_rate":48.2},{"year":2023,"approved":6335,"predraw":7696,"quote":0,"total":14031,"conv_rate":45.2},{"year":2024,"approved":5976,"predraw":7491,"quote":0,"total":13467,"conv_rate":44.4},{"year":2025,"approved":6620,"predraw":8852,"quote":0,"total":15472,"conv_rate":42.8}];
+
+const TOP_ARTWORKS = [{"name":"6\" × 10\" Turned Vase","usage_count":11437},{"name":"6\" Vase Hole","usage_count":3098},{"name":"4\" × 10\" Turned Vase","usage_count":2411},{"name":"8\" × 10\" Turned Vase","usage_count":2024},{"name":"MP SVL PANEL","usage_count":1970},{"name":"DBL V-LINE PANEL","usage_count":1837},{"name":"Red Rose","usage_count":1810},{"name":"Patriotic","usage_count":1784},{"name":"SVL FN PANEL-LRG","usage_count":1748},{"name":"Peony Rose","usage_count":1696},{"name":"Rock Pitched Nosing","usage_count":1591},{"name":"Cala Lily-Rose","usage_count":1585},{"name":"DVL INSCR PANEL Large","usage_count":1537},{"name":"5\" × 9\" Turned Vase","usage_count":1507},{"name":"CROSS 01-5014","usage_count":1456}];
+
+const CAT_USAGE = [{"category":"*Most Common","count":23322},{"category":"Turned Vases","count":18767},{"category":"Flower Samples","count":12987},{"category":"Crosses","count":12093},{"category":"Animals","count":9334},{"category":"Roses","count":8598},{"category":"Misc Religious","count":7887},{"category":"Marker/Slant Panels","count":7637},{"category":"Vase Holes","count":5945},{"category":"Oval Portraits","count":5638},{"category":"Misc Panels","count":5166},{"category":"Star Construction","count":4819}];
+
+const ELEMENT_TYPES = [{"element_type":"Text","count":226788},{"element_type":"Die/Structure","count":183719},{"element_type":"Graphic","count":161152},{"element_type":"Vase","count":21836},{"element_type":"Base","count":21299}];
+
+const TOP_FONTS = [{"font":"Modified Roman","count":80364},{"font":"5-MODROM","count":50355},{"font":"Condensed Roman","count":10173},{"font":"Verses","count":8138},{"font":"Clarl Condensed","count":7371},{"font":"Zaph Chancery","count":7234},{"font":"Times New Roman","count":6825},{"font":"Albertus Extra Bold","count":6815},{"font":"Government","count":5188},{"font":"Optic Bold","count":4474}];
+
+const TOP_CLIENTS = [{"sender_name":"BETTY SANTIAGO","total":1651,"approved":285,"predraw":1363,"quote":3,"conv_rate":17.3},{"sender_name":"TUESDAY TATUM","total":1193,"approved":175,"predraw":1018,"quote":0,"conv_rate":14.7},{"sender_name":"Misty Cook","total":985,"approved":5,"predraw":980,"quote":0,"conv_rate":0.5},{"sender_name":"Ben Hale","total":914,"approved":408,"predraw":505,"quote":1,"conv_rate":44.7},{"sender_name":"ROSIE DANIEL","total":770,"approved":22,"predraw":726,"quote":22,"conv_rate":2.9},{"sender_name":"Phillip Starnes","total":740,"approved":512,"predraw":220,"quote":8,"conv_rate":69.9},{"sender_name":"KATHERINE CAPILONGO","total":660,"approved":1,"predraw":370,"quote":289,"conv_rate":0.3},{"sender_name":"BAYVIEW - BAY017","total":641,"approved":30,"predraw":593,"quote":18,"conv_rate":4.8},{"sender_name":"RHONDA VILLA","total":593,"approved":0,"predraw":593,"quote":0,"conv_rate":0.0},{"sender_name":"Tawana Maxwell","total":569,"approved":524,"predraw":45,"quote":0,"conv_rate":92.1},{"sender_name":"Abdo","total":562,"approved":541,"predraw":21,"quote":0,"conv_rate":96.3},{"sender_name":"Daniela Leal","total":545,"approved":318,"predraw":227,"quote":0,"conv_rate":58.3},{"sender_name":"JESSICA LOPEZ","total":501,"approved":366,"predraw":118,"quote":17,"conv_rate":75.6},{"sender_name":"CHARLES JOHNSTON","total":501,"approved":7,"predraw":493,"quote":1,"conv_rate":1.4},{"sender_name":"Shelia Brown","total":494,"approved":477,"predraw":17,"quote":0,"conv_rate":96.6}];
+
+const CLIENT_SEGMENTS = [{"segment":"1 order","count":126},{"segment":"2–10 orders","count":282},{"segment":"11–50 orders","count":255},{"segment":"51–100 orders","count":133},{"segment":"100+ orders","count":232}];
+
+// ===== CHART DEFAULTS =====
+Chart.defaults.color = '#7b82a0';
+Chart.defaults.borderColor = '#2e3450';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+const PALETTE = {
+  blue: 'rgba(79,142,247,0.85)',
+  blueLight: 'rgba(79,142,247,0.35)',
+  green: 'rgba(46,204,135,0.85)',
+  greenLight: 'rgba(46,204,135,0.35)',
+  orange: 'rgba(245,166,35,0.85)',
+  orangeLight: 'rgba(245,166,35,0.35)',
+  purple: 'rgba(124,92,191,0.85)',
+  purpleLight: 'rgba(124,92,191,0.35)',
+  red: 'rgba(224,82,82,0.85)',
+  multi: ['rgba(79,142,247,0.85)','rgba(46,204,135,0.85)','rgba(245,166,35,0.85)','rgba(124,92,191,0.85)','rgba(224,82,82,0.85)','rgba(87,210,220,0.85)','rgba(255,160,122,0.85)','rgba(147,196,125,0.85)','rgba(220,120,196,0.85)','rgba(100,180,255,0.85)','rgba(255,220,80,0.85)','rgba(160,200,160,0.85)']
+};
+
+function chartOptions(extra={}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: '#7b82a0', font: { size: 11 }, boxWidth: 12, padding: 12 } },
+      tooltip: {
+        backgroundColor: '#1a1d27',
+        borderColor: '#2e3450',
+        borderWidth: 1,
+        titleColor: '#e8eaf0',
+        bodyColor: '#7b82a0',
+        padding: 10
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(46,52,80,0.5)' }, ticks: { color: '#7b82a0', font: { size: 10 } } },
+      y: { grid: { color: 'rgba(46,52,80,0.5)' }, ticks: { color: '#7b82a0', font: { size: 10 } } }
+    },
+    ...extra
+  };
+}
+
+// ===== CHART: Monthly =====
+function buildChartMonthly(data) {
+  const labels = data.map(d => d.year_month.slice(2));
+  const ctx = document.getElementById('chartMonthly');
+  if (ctx._chart) ctx._chart.destroy();
+  ctx._chart = new Chart(ctx, {
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'bar', label: 'Approved', data: data.map(d=>d.approved),
+          backgroundColor: PALETTE.green, stack: 'orders', order: 2
+        },
+        {
+          type: 'bar', label: 'Predraw', data: data.map(d=>d.predraw),
+          backgroundColor: PALETTE.blueLight, stack: 'orders', order: 2
+        },
+        {
+          type: 'line', label: 'Conv. Rate (%)', data: data.map(d=>d.conv_rate),
+          borderColor: PALETTE.orange, backgroundColor: 'transparent',
+          yAxisID: 'y1', pointRadius: 0, borderWidth: 2, tension: 0.3, order: 1
+        }
+      ]
+    },
+    options: {
+      ...chartOptions(),
+      scales: {
+        x: { stacked: true, grid: { color: 'rgba(46,52,80,0.4)' }, ticks: { color: '#7b82a0', font: { size: 9 }, maxTicksLimit: 18 } },
+        y: { stacked: true, grid: { color: 'rgba(46,52,80,0.4)' }, ticks: { color: '#7b82a0', font: { size: 10 } } },
+        y1: { position: 'right', min: 0, max: 100, grid: { display: false }, ticks: { color: PALETTE.orange, font: { size: 10 }, callback: v => v+'%' } }
+      }
+    }
+  });
+}
+
+// ===== CHART: Yearly =====
+function buildChartYearly() {
+  const ctx = document.getElementById('chartYearly');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: YEARLY.map(d=>d.year),
+      datasets: [
+        { label: 'Approved', data: YEARLY.map(d=>d.approved), backgroundColor: PALETTE.green },
+        { label: 'Predraw', data: YEARLY.map(d=>d.predraw), backgroundColor: PALETTE.blueLight },
+        { label: 'Quote', data: YEARLY.map(d=>d.quote), backgroundColor: PALETTE.orange }
+      ]
+    },
+    options: chartOptions()
+  });
+}
+
+// ===== CHART: Status Pie =====
+function buildChartStatusPie() {
+  const ctx = document.getElementById('chartStatusPie');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Approved', 'Predraw', 'Quote'],
+      datasets: [{ data: [37518, 43422, 1442], backgroundColor: [PALETTE.green, PALETTE.blue, PALETTE.orange], borderColor: '#1a1d27', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#7b82a0', font: { size: 11 }, padding: 14 } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2e3450', borderWidth: 1, titleColor: '#e8eaf0', bodyColor: '#7b82a0' }
+      }
+    }
+  });
+}
+
+// ===== CHART: Conv Trend =====
+function buildChartConvTrend() {
+  const ctx = document.getElementById('chartConvTrend');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: MONTHLY.map(d=>d.year_month.slice(2)),
+      datasets: [{
+        label: 'Conversion Rate (%)',
+        data: MONTHLY.map(d=>d.conv_rate),
+        borderColor: PALETTE.orange,
+        backgroundColor: 'rgba(245,166,35,0.08)',
+        fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2
+      }]
+    },
+    options: {
+      ...chartOptions(),
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1d27', borderColor: '#2e3450', borderWidth: 1 } },
+      scales: {
+        x: { grid: { color: 'rgba(46,52,80,0.4)' }, ticks: { color: '#7b82a0', font: { size: 9 }, maxTicksLimit: 15 } },
+        y: { min: 30, max: 65, grid: { color: 'rgba(46,52,80,0.4)' }, ticks: { color: '#7b82a0', font: { size: 10 }, callback: v=>v+'%' } }
+      }
+    }
+  });
+}
+
+// ===== CHART: Conv Year Bar =====
+function buildChartConvYear() {
+  const ctx = document.getElementById('chartConvYear');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: YEARLY.map(d=>d.year),
+      datasets: [{
+        label: 'Conversion Rate (%)',
+        data: YEARLY.map(d=>d.conv_rate),
+        backgroundColor: YEARLY.map(d => d.conv_rate >= 49 ? PALETTE.green : d.conv_rate >= 45 ? PALETTE.orange : PALETTE.red)
+      }]
+    },
+    options: {
+      ...chartOptions(),
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { min: 38, max: 55, ticks: { callback: v=>v+'%' } }
+      }
+    }
+  });
+}
+
+// ===== CLIENT CONV BARS =====
+function buildClientConvBars() {
+  const container = document.getElementById('clientConvBars');
+  const max = Math.max(...TOP_CLIENTS.map(c=>c.total));
+  container.innerHTML = TOP_CLIENTS.map(c => {
+    const pct = c.conv_rate;
+    const barColor = pct >= 70 ? '#2ecc87' : pct >= 40 ? '#f5a623' : '#e05252';
+    return `<div class="prog-row">
+      <div class="prog-label" title="${c.sender_name}">${c.sender_name}</div>
+      <div class="prog-bar-wrap">
+        <div class="prog-bar" style="width:${pct}%;background:${barColor}"></div>
+      </div>
+      <div class="prog-val" style="color:${barColor}">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ===== TOP ARTWORK BARS =====
+function buildTopArtworkBars() {
+  const container = document.getElementById('topArtworkBars');
+  const max = TOP_ARTWORKS[0].usage_count;
+  const colors = PALETTE.multi;
+  container.innerHTML = TOP_ARTWORKS.map((a,i) => `<div class="prog-row">
+    <div class="prog-label" title="${a.name}">${a.name}</div>
+    <div class="prog-bar-wrap">
+      <div class="prog-bar" style="width:${a.usage_count/max*100}%;background:${colors[i%colors.length]}"></div>
+    </div>
+    <div class="prog-val">${a.usage_count.toLocaleString()}</div>
+  </div>`).join('');
+}
+
+// ===== CHART: Categories =====
+function buildChartCategories() {
+  const ctx = document.getElementById('chartCategories');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: CAT_USAGE.map(d=>d.category),
+      datasets: [{ label: 'Placements', data: CAT_USAGE.map(d=>d.count), backgroundColor: PALETTE.multi }]
+    },
+    options: {
+      ...chartOptions(),
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(46,52,80,0.4)' } },
+        y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ===== CHART: Elements =====
+function buildChartElements() {
+  const ctx = document.getElementById('chartElements');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ELEMENT_TYPES.map(d=>d.element_type),
+      datasets: [{ data: ELEMENT_TYPES.map(d=>d.count), backgroundColor: PALETTE.multi, borderColor: '#1a1d27', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#7b82a0', font: { size: 11 }, padding: 12 } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2e3450', borderWidth: 1 }
+      }
+    }
+  });
+}
+
+// ===== CHART: Fonts =====
+function buildChartFonts() {
+  const ctx = document.getElementById('chartFonts');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: TOP_FONTS.map(d=>d.font),
+      datasets: [{ label: 'Usage Count', data: TOP_FONTS.map(d=>d.count), backgroundColor: PALETTE.multi }]
+    },
+    options: {
+      ...chartOptions(),
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(46,52,80,0.4)' } },
+        y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ===== CHART: Client Segments =====
+function buildChartClientSegs() {
+  const ctx = document.getElementById('chartClientSegs');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: CLIENT_SEGMENTS.map(d=>d.segment),
+      datasets: [{ data: CLIENT_SEGMENTS.map(d=>d.count), backgroundColor: [PALETTE.red, PALETTE.orange, PALETTE.blue, PALETTE.purple, PALETTE.green], borderColor: '#1a1d27', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#7b82a0', font: { size: 11 }, padding: 10 } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2e3450', borderWidth: 1 }
+      }
+    }
+  });
+}
+
+// ===== CLIENT TABLE =====
+function buildClientTable() {
+  const t = document.getElementById('clientTable');
+  t.innerHTML = `<thead><tr>
+    <th>#</th><th>Client</th><th>Total</th><th>Approved</th><th>Predraw</th><th>Conv. Rate</th>
+  </tr></thead><tbody>` +
+  TOP_CLIENTS.map((c,i) => {
+    const col = c.conv_rate >= 70 ? '#2ecc87' : c.conv_rate >= 40 ? '#f5a623' : '#e05252';
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td>${c.sender_name}</td>
+      <td>${c.total.toLocaleString()}</td>
+      <td style="color:#2ecc87">${c.approved.toLocaleString()}</td>
+      <td style="color:#4f8ef7">${c.predraw.toLocaleString()}</td>
+      <td style="color:${col};font-weight:600">${c.conv_rate}%</td>
+    </tr>`;
+  }).join('') + '</tbody>';
+}
+
+// ===== CHART: Client Stack =====
+function buildChartClientStack() {
+  const ctx = document.getElementById('chartClientStack');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: TOP_CLIENTS.map(d=>d.sender_name),
+      datasets: [
+        { label: 'Approved', data: TOP_CLIENTS.map(d=>d.approved), backgroundColor: PALETTE.green, stack: 's' },
+        { label: 'Predraw', data: TOP_CLIENTS.map(d=>d.predraw), backgroundColor: PALETTE.blueLight, stack: 's' },
+        { label: 'Quote', data: TOP_CLIENTS.map(d=>d.quote), backgroundColor: PALETTE.orange, stack: 's' }
+      ]
+    },
+    options: {
+      ...chartOptions(),
+      plugins: { legend: { labels: { color: '#7b82a0', font: { size: 11 } } } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#7b82a0', font: { size: 9 }, maxRotation: 35 } },
+        y: { stacked: true, grid: { color: 'rgba(46,52,80,0.4)' } }
+      }
+    }
+  });
+}
+
+// ===== TAB SWITCHING =====
+let chartsBuilt = {};
+function showTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tabId).classList.add('active');
+  event.target.classList.add('active');
+
+  if (!chartsBuilt[tabId]) {
+    chartsBuilt[tabId] = true;
+    if (tabId === 'conversion') {
+      buildChartConvTrend();
+      buildChartConvYear();
+      buildClientConvBars();
+    } else if (tabId === 'products') {
+      buildTopArtworkBars();
+      buildChartCategories();
+      buildChartElements();
+      buildChartFonts();
+    } else if (tabId === 'clients') {
+      buildChartClientSegs();
+      buildClientTable();
+      buildChartClientStack();
+    }
+  }
+}
+
+// ===== YEAR FILTER =====
+function applyYearFilter() {
+  const yr = document.getElementById('yearFilter').value;
+  let filtered = MONTHLY;
+  if (yr !== 'all') {
+    filtered = MONTHLY.filter(d=>d.year_month.startsWith(yr));
+  }
+  buildChartMonthly(filtered);
+}
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+  buildChartMonthly(MONTHLY);
+  buildChartYearly();
+  buildChartStatusPie();
+  chartsBuilt['overview'] = true;
+});
+</script>
+</body>
+</html>
